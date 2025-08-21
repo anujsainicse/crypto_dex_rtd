@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frontend Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .pool-card {
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin: 10px;
+            border-radius: 5px;
+            background: #f9f9f9;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>DEX Price Fetcher - Frontend Test</h1>
+    
+    <div id="backend-status" class="status">Checking backend...</div>
+    <div id="frontend-status" class="status">Checking frontend...</div>
+    
+    <h2>API Response:</h2>
+    <pre id="api-response">Loading...</pre>
+    
+    <h2>Pools Found: <span id="pool-count">0</span></h2>
+    <div id="pools" class="grid"></div>
+
+    <script>
+        // Test backend
+        async function testBackend() {
+            const statusEl = document.getElementById('backend-status');
+            const responseEl = document.getElementById('api-response');
+            const poolsEl = document.getElementById('pools');
+            const countEl = document.getElementById('pool-count');
+            
+            try {
+                const response = await fetch('http://localhost:8000/prices');
+                const data = await response.json();
+                
+                statusEl.className = 'status success';
+                statusEl.textContent = '✅ Backend is working! API responded successfully.';
+                
+                // Show response structure
+                responseEl.textContent = JSON.stringify(data, null, 2).substring(0, 1000) + '...';
+                
+                // Display pools
+                if (data.prices) {
+                    const poolEntries = Object.entries(data.prices);
+                    countEl.textContent = poolEntries.length;
+                    
+                    poolsEl.innerHTML = poolEntries.slice(0, 12).map(([address, pool]) => `
+                        <div class="pool-card">
+                            <h3>${pool.pool_name}</h3>
+                            <p><strong>DEX:</strong> ${pool.dex_type}</p>
+                            <p><strong>Tokens:</strong> ${pool.token0}/${pool.token1}</p>
+                            <p><strong>Input:</strong> ${pool.altcoin_quantity} ${pool.token0 === 'WETH' ? pool.token1 : pool.token0}</p>
+                            <p><strong>WETH Output:</strong> ${pool.mid_weth}</p>
+                            <p><strong>Spread:</strong> ${pool.spread}%</p>
+                            <p><strong>TVL:</strong> $${(pool.tvl / 1000000).toFixed(2)}M</p>
+                        </div>
+                    `).join('');
+                    
+                    // Additional info
+                    if (data.eth_price) {
+                        statusEl.innerHTML += `<br>ETH Price: $${data.eth_price}`;
+                    }
+                    if (data.data_source) {
+                        statusEl.innerHTML += ` | Data Source: ${data.data_source}`;
+                    }
+                }
+            } catch (error) {
+                statusEl.className = 'status error';
+                statusEl.textContent = `❌ Backend error: ${error.message}`;
+                responseEl.textContent = error.toString();
+            }
+        }
+
+        // Test frontend
+        async function testFrontend() {
+            const statusEl = document.getElementById('frontend-status');
+            
+            try {
+                const response = await fetch('http://localhost:5173/');
+                if (response.ok) {
+                    statusEl.className = 'status success';
+                    statusEl.textContent = '✅ Frontend is running at http://localhost:5173';
+                } else {
+                    statusEl.className = 'status error';
+                    statusEl.textContent = `⚠️ Frontend returned status ${response.status}`;
+                }
+            } catch (error) {
+                statusEl.className = 'status error';
+                statusEl.textContent = `❌ Frontend not accessible: ${error.message}`;
+            }
+        }
+
+        // Run tests
+        testBackend();
+        testFrontend();
+        
+        // Refresh every 5 seconds
+        setInterval(testBackend, 5000);
+    </script>
+</body>
+</html>

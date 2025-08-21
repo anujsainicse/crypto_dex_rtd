@@ -13,7 +13,12 @@
       "Bash(npm i:*)",
       "Bash(sudo npm i -g @anthropic-ai/claude-code)",
       "Bash(chmod:*)",
-      "Bash(killall:*)"
+      "Bash(killall:*)",
+      "mcp__ide__executeCode",
+      "WebFetch(domain:docs.uniswap.org)",
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "Bash(git add:*)"
     ],
     "deny": []
   }

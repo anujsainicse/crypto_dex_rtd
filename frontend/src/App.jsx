@@ -121,7 +121,12 @@ function App() {
     setError(null)
     
     try {
-      const response = await axios.get(`${API_BASE_URL}/prices`)
+      const response = await axios.get(`${API_BASE_URL}/prices`, {
+        timeout: 10000, // 10 second timeout
+        headers: {
+          'Accept': 'application/json',
+        }
+      })
       const data = response.data
       
       // Handle new API response format
@@ -137,9 +142,34 @@ function App() {
       }
       
       setLastUpdate(new Date())
+      setError(null) // Clear any previous errors
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to fetch prices')
+      // Enhanced error handling
+      let errorMessage = 'Failed to fetch prices'
+      
+      if (err.code === 'ECONNABORTED') {
+        errorMessage = 'Request timeout - server took too long to respond'
+      } else if (err.response) {
+        // Server responded with error
+        if (err.response.status === 429) {
+          errorMessage = 'Too many requests - please wait a moment'
+        } else if (err.response.status === 500) {
+          errorMessage = 'Server error - please try again later'
+        } else if (err.response.data?.error) {
+          errorMessage = err.response.data.error
+        } else if (err.response.data?.detail) {
+          errorMessage = err.response.data.detail
+        }
+      } else if (err.request) {
+        // Request made but no response
+        errorMessage = 'Cannot connect to server - please check if backend is running'
+      }
+      
+      setError(errorMessage)
       console.error('Error fetching prices:', err)
+      
+      // Don't clear existing data on error - keep showing stale data
+      // This provides better UX during temporary failures
     } finally {
       setLoading(false)
     }
