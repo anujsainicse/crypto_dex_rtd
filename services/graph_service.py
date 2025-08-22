@@ -325,7 +325,7 @@ class GraphService:
                     if token1_price > 0:
                         return altcoin_quantity * token1_price
             
-            # Handle V3 pools with official Uniswap math
+            # Handle V3 pools with official Uniswap math including price impact
             if 'sqrtPrice' in pool_data and 'liquidity' in pool_data:
                 sqrt_price = pool_data.get('sqrtPrice')
                 liquidity = pool_data.get('liquidity')
@@ -341,29 +341,33 @@ class GraphService:
                     
                     if token0_symbol in ["WETH", "ETH"]:
                         # Selling altcoin (token1) for WETH (token0)
-                        weth_output = calculator.calculate_v3_output(
+                        result = calculator.calculate_v3_output_with_impact(
                             amount_in=altcoin_quantity,
                             sqrt_price_x96=sqrt_price_x96,
                             liquidity=float(liquidity),
                             fee_tier=fee_tier,
                             token0_is_input=False,  # token1 (altcoin) is input
                             decimals0=decimals0,
-                            decimals1=decimals1
+                            decimals1=decimals1,
+                            slippage_tolerance=0.001  # 0.1% like Uniswap UI
                         )
-                        return weth_output
+                        # Return execution output which matches Uniswap UI
+                        return result['execution_output']
                         
                     elif token1_symbol in ["WETH", "ETH"]:
                         # Selling altcoin (token0) for WETH (token1)
-                        weth_output = calculator.calculate_v3_output(
+                        result = calculator.calculate_v3_output_with_impact(
                             amount_in=altcoin_quantity,
                             sqrt_price_x96=sqrt_price_x96,
                             liquidity=float(liquidity),
                             fee_tier=fee_tier,
                             token0_is_input=True,  # token0 (altcoin) is input
                             decimals0=decimals0,
-                            decimals1=decimals1
+                            decimals1=decimals1,
+                            slippage_tolerance=0.001  # 0.1% like Uniswap UI
                         )
-                        return weth_output
+                        # Return execution output which matches Uniswap UI
+                        return result['execution_output']
             
             # Fallback to price-based calculation if V3 data incomplete
             elif 'feeTier' in pool_data:

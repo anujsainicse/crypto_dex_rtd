@@ -249,6 +249,94 @@ class AMMCalculator:
             return amount_in * (1 - fee)
     
     @staticmethod
+    def calculate_v3_output_with_impact(
+        amount_in: float,
+        sqrt_price_x96: int,
+        liquidity: float,
+        fee_tier: int = 500,
+        token0_is_input: bool = True,
+        decimals0: int = 18,
+        decimals1: int = 18,
+        slippage_tolerance: float = 0.001  # 0.1% default slippage like Uniswap UI
+    ) -> Dict:
+        """
+        Calculate V3 output with price impact and slippage, matching Uniswap interface
+        
+        Args:
+            amount_in: Amount of input token
+            sqrt_price_x96: Square root of price ratio (x96 format)
+            liquidity: Active liquidity in the pool
+            fee_tier: Fee tier (500, 3000, or 10000)
+            token0_is_input: True if token0 is input, False if token1
+            decimals0: Decimals for token0
+            decimals1: Decimals for token1
+            slippage_tolerance: Slippage tolerance (0.001 = 0.1%)
+            
+        Returns:
+            Dict with execution_price, minimum_received, price_impact
+        """
+        try:
+            # Get the ideal output without slippage
+            ideal_output = AMMCalculator.calculate_v3_output(
+                amount_in, sqrt_price_x96, liquidity, fee_tier,
+                token0_is_input, decimals0, decimals1
+            )
+            
+            # Calculate spot price before trade
+            sqrt_price = Decimal(sqrt_price_x96) / Decimal(Q96)
+            spot_price = float(sqrt_price * sqrt_price)
+            
+            # Calculate execution price (what you actually get)
+            if ideal_output > 0 and amount_in > 0:
+                if token0_is_input:
+                    # token0 -> token1: execution_price = amount_out / amount_in
+                    execution_price = ideal_output / amount_in
+                else:
+                    # token1 -> token0: execution_price = amount_in / amount_out
+                    execution_price = amount_in / ideal_output
+            else:
+                execution_price = spot_price
+            
+            # Calculate price impact
+            if spot_price > 0:
+                if token0_is_input:
+                    price_impact = abs(execution_price - spot_price) / spot_price
+                else:
+                    price_impact = abs(1/execution_price - 1/spot_price) / (1/spot_price) if execution_price > 0 else 0
+            else:
+                price_impact = 0
+            
+            # Apply slippage tolerance (minimum amount you'll accept)
+            minimum_received = ideal_output * (1 - slippage_tolerance)
+            
+            # For Uniswap interface compatibility, match their exact calculation
+            # Uniswap UI applies price impact slightly differently for display
+            # They show a conservative estimate with both impact and slippage buffer
+            execution_output = ideal_output * (1 - price_impact - slippage_tolerance)
+            
+            return {
+                'execution_output': execution_output,  # What Uniswap UI shows
+                'ideal_output': ideal_output,  # Theoretical best output
+                'minimum_received': minimum_received,  # With slippage protection
+                'spot_price': spot_price,
+                'execution_price': execution_price,
+                'price_impact': price_impact,
+                'slippage_tolerance': slippage_tolerance
+            }
+            
+        except Exception as e:
+            logger.error(f"Error calculating V3 output with impact: {e}")
+            return {
+                'execution_output': 0,
+                'ideal_output': 0,
+                'minimum_received': 0,
+                'spot_price': 0,
+                'execution_price': 0,
+                'price_impact': 0,
+                'slippage_tolerance': slippage_tolerance
+            }
+    
+    @staticmethod
     def calculate_price_impact(
         amount_in: float,
         reserve_in: float,
